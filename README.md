@@ -1,16 +1,21 @@
-# Getting Started with GitHub Copilot
+# RSS Foundry
 
-<img src="https://octodex.github.com/images/Professortocat_v2.png" align="right" height="200px" />
+RSS Foundry discovers article links on a public website page and generates an
+RSS 2.0 feed with publisher details. Preview the XML in the browser, copy it, or
+download it as `feed.xml`.
 
-Hey jeremythomaspeters!
+## Run locally
 
-Mona here. I'm done preparing your exercise. Hope you enjoy! 💚
+```bash
+pip install -r requirements.txt
+uvicorn src.app:app --reload
+```
 
-Remember, it's self-paced so feel free to take a break! ☕️
+Open [http://localhost:8000](http://localhost:8000). For API details, input
+requirements, and security limits, see [src/README.md](src/README.md).
 
-[![](https://img.shields.io/badge/Go%20to%20Exercise-%E2%86%92-1f883d?style=for-the-badge&logo=github&labelColor=197935)](https://github.com/jeremythomaspeters/skills-getting-started-with-github-copilot/issues/1)
+## Tests
 
----
-
-&copy; 2025 GitHub &bull; [Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/code_of_conduct.md) &bull; [MIT License](https://gh.io/mit)
-
+```bash
+pytest
+```

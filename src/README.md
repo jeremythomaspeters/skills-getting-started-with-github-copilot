@@ -1,50 +1,49 @@
-# Mergington High School Activities API
+# RSS Foundry
 
-A super simple FastAPI application that allows students to view and sign up for extracurricular activities.
+RSS Foundry turns a public website page into an RSS 2.0 feed. It discovers up
+to 20 same-site article links, adds publisher information, and lets you preview,
+copy, or download the generated XML.
 
-## Features
+## Run locally
 
-- View all available extracurricular activities
-- Sign up for activities
+From the repository root:
 
-## Getting Started
+```bash
+pip install -r requirements.txt
+uvicorn src.app:app --reload
+```
 
-1. Install the dependencies:
+Open [http://localhost:8000](http://localhost:8000) in your browser. The source
+page must be publicly reachable and return HTML. The generator does not execute
+page JavaScript; it discovers links present in the returned HTML.
 
-   ```
-   pip install fastapi uvicorn
-   ```
+## API
 
-2. Run the application:
+`POST /api/generate` accepts:
 
-   ```
-   python app.py
-   ```
+```json
+{
+  "website_url": "https://example.com/news",
+  "publisher_name": "Example News",
+  "publisher_email": "editor@example.com"
+}
+```
 
-3. Open your browser and go to:
-   - API documentation: http://localhost:8000/docs
-   - Alternative documentation: http://localhost:8000/redoc
+The response contains the discovered articles and the RSS XML in `feed_xml`.
+For example:
 
-## API Endpoints
+```bash
+curl -X POST http://localhost:8000/api/generate \
+  -H "Content-Type: application/json" \
+  -d '{"website_url":"https://example.com/news","publisher_name":"Example News","publisher_email":"editor@example.com"}'
+```
 
-| Method | Endpoint                                                          | Description                                                         |
-| ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
+Only standard HTTP(S) ports and public IP addresses are accepted. Redirects are
+revalidated, page downloads are limited to 2 MiB, and at most 20 article links
+are included.
 
-## Data Model
+## Tests
 
-The application uses a simple data model with meaningful identifiers:
-
-1. **Activities** - Uses activity name as identifier:
-
-   - Description
-   - Schedule
-   - Maximum number of participants allowed
-   - List of student emails who are signed up
-
-2. **Students** - Uses email as identifier:
-   - Name
-   - Grade level
-
-All data is stored in memory, which means data will be reset when the server restarts.
+```bash
+pytest
+```

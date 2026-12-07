@@ -1,86 +1,89 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const activitiesList = document.getElementById("activities-list");
-  const activitySelect = document.getElementById("activity");
-  const signupForm = document.getElementById("signup-form");
-  const messageDiv = document.getElementById("message");
+  const form = document.getElementById("generator-form");
+  const generateButton = document.getElementById("generate-button");
+  const formMessage = document.getElementById("form-message");
+  const results = document.getElementById("results");
+  const resultSummary = document.getElementById("result-summary");
+  const articleList = document.getElementById("article-list");
+  const rssOutput = document.getElementById("rss-output");
 
-  // Function to fetch activities from API
-  async function fetchActivities() {
-    try {
-      const response = await fetch("/activities");
-      const activities = await response.json();
-
-      // Clear loading message
-      activitiesList.innerHTML = "";
-
-      // Populate activities list
-      Object.entries(activities).forEach(([name, details]) => {
-        const activityCard = document.createElement("div");
-        activityCard.className = "activity-card";
-
-        const spotsLeft = details.max_participants - details.participants.length;
-
-        activityCard.innerHTML = `
-          <h4>${name}</h4>
-          <p>${details.description}</p>
-          <p><strong>Schedule:</strong> ${details.schedule}</p>
-          <p><strong>Availability:</strong> ${spotsLeft} spots left</p>
-        `;
-
-        activitiesList.appendChild(activityCard);
-
-        // Add option to select dropdown
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        activitySelect.appendChild(option);
-      });
-    } catch (error) {
-      activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
-      console.error("Error fetching activities:", error);
-    }
+  function showMessage(message, isError = false) {
+    formMessage.textContent = message;
+    formMessage.className = isError ? "form-message error" : "form-message";
   }
 
-  // Handle form submission
-  signupForm.addEventListener("submit", async (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    results.classList.add("hidden");
+    generateButton.disabled = true;
+    generateButton.querySelector("span").textContent = "Finding articles…";
+    showMessage("Checking the website and collecting article links.");
 
-    const email = document.getElementById("email").value;
-    const activity = document.getElementById("activity").value;
-
+    const formData = new FormData(form);
     try {
-      const response = await fetch(
-        `/activities/${encodeURIComponent(activity)}/signup?email=${encodeURIComponent(email)}`,
-        {
-          method: "POST",
-        }
-      );
-
-      const result = await response.json();
-
-      if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
-        signupForm.reset();
-      } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          website_url: formData.get("website_url"),
+          publisher_name: formData.get("publisher_name"),
+          publisher_email: formData.get("publisher_email"),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || "Could not generate the feed.");
       }
 
-      messageDiv.classList.remove("hidden");
+      rssOutput.textContent = data.feed_xml;
+      articleList.replaceChildren();
+      data.articles.forEach((article) => {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = article.link;
+        link.textContent = article.title;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        item.appendChild(link);
+        articleList.appendChild(item);
+      });
 
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
+      resultSummary.textContent =
+        `${data.site_title || "Your website"} · ${data.articles.length} ` +
+        `${data.articles.length === 1 ? "article" : "articles"} found`;
+      if (data.articles.length === 0) {
+        const emptyItem = document.createElement("li");
+        emptyItem.textContent = "No article links were found on this page.";
+        articleList.appendChild(emptyItem);
+      }
+      results.classList.remove("hidden");
+      showMessage("Feed generated successfully.");
     } catch (error) {
-      messageDiv.textContent = "Failed to sign up. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
-      console.error("Error signing up:", error);
+      showMessage(error.message || "Could not generate the feed. Please try again.", true);
+    } finally {
+      generateButton.disabled = false;
+      generateButton.querySelector("span").textContent = "Generate my feed";
     }
   });
 
-  // Initialize app
-  fetchActivities();
+  document.getElementById("copy-button").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(rssOutput.textContent);
+      showMessage("RSS XML copied to your clipboard.");
+    } catch (error) {
+      showMessage("Could not access the clipboard. Select and copy the XML preview instead.", true);
+    }
+  });
+
+  document.getElementById("download-button").addEventListener("click", () => {
+    const blob = new Blob([rssOutput.textContent], { type: "application/rss+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = url;
+    downloadLink.download = "feed.xml";
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 });
